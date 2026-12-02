@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.db import 连接
-from app.modules import 总线外设闩
+from app.modules import 总线外设闩, 多主仲裁账
 
 api = APIRouter()
 
@@ -13,7 +13,7 @@ def 行(r):
 
 @api.get("/健康")
 def 健康():
-    return {"ok": True, "服务": "总线闩"}
+    return {"ok": True, "服务": "总线闩", "仲裁架构": 多主仲裁账.架构臂}
 
 
 @api.get("/总览")
@@ -116,7 +116,10 @@ def 关会话(body: 关会话入):
 def 演示复位():
     c = 连接()
     try:
-        return 总线外设闩.演示复位(c)
+        总 = 总线外设闩.演示复位(c)
+        # 主链复位后，仲裁湾专属总线与仲裁域一并回到干净态（同改）
+        多主仲裁账.仲裁复位(c)
+        return 总
     finally:
         c.close()
 
@@ -136,6 +139,19 @@ def 演示占线():
 def 总线验():
     c = 连接()
     try:
-        return 总线外设闩.核证(c)
+        主 = 总线外设闩.核证(c)
+        仲裁 = 多主仲裁账.核证仲裁(c)
+        # 同一计数源：仲裁有效胜出数即仲裁核证水位；主链有效租约数供对照
+        return {
+            **主,
+            "仲裁核对位": 仲裁["核对位"],
+            "仲裁问题": 仲裁["问题"],
+            "仲裁有效胜出数": 仲裁["有效胜出数"],
+            "仲裁有效胜出水位": 仲裁["有效胜出水位"],
+            "仲裁错码": 仲裁["错码"],
+            "仲裁架构臂": 仲裁["架构臂"],
+            "仲裁每总线": 仲裁["每总线"],
+            "核对位": 主["核对位"] and 仲裁["核对位"],
+        }
     finally:
         c.close()
